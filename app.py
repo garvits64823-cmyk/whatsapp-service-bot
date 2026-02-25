@@ -1,4 +1,4 @@
-from flask import Flask, request, send_file
+from flask import Flask, request
 from twilio.twiml.messaging_response import MessagingResponse
 from twilio.rest import Client
 import os
@@ -15,13 +15,16 @@ ADMIN_PHONE = os.getenv('ADMIN_PHONE_NUMBER')
 TWILIO_WHATSAPP = os.getenv('TWILIO_WHATSAPP_NUMBER')
 
 def send_whatsapp_message(to, body):
-    twilio_client.messages.create(from_=TWILIO_WHATSAPP, body=body, to=to)
+    try:
+        twilio_client.messages.create(from_=TWILIO_WHATSAPP, body=body, to=to)
+    except Exception as e:
+        print(f"Error sending message: {e}")
 
-def send_whatsapp_media(to, body, media_url):
-    twilio_client.messages.create(from_=TWILIO_WHATSAPP, body=body, media_url=[media_url], to=to)
-
-@app.route('/webhook', methods=['POST'])
+@app.route('/webhook', methods=['POST', 'GET'])
 def webhook():
+    if request.method == 'GET':
+        return "WhatsApp Webhook is ready!"
+    
     incoming_msg = request.values.get('Body', '').strip()
     from_number = request.values.get('From', '')
     
@@ -39,7 +42,6 @@ def webhook():
     state = session['state']
     data = session['data']
     
-    # BOOK SERVICE FLOW
     if state == 'MAIN_MENU':
         if incoming_msg == '1':
             services = db.get_approved_services()
@@ -132,7 +134,6 @@ def webhook():
         except:
             msg.body("Invalid choice. Try again.")
     
-    # PROVIDE SERVICE FLOW
     elif state == 'SELECT_SERVICE_PROVIDE':
         try:
             choice = int(incoming_msg) - 1
